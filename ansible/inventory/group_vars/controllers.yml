@@ -1,0 +1,54 @@
+# Variables specific to control plane nodes
+
+# Components to install on controllers
+controller_components:
+  - kube-apiserver
+  - kube-controller-manager
+  - kube-scheduler
+  - kubectl
+
+# API Server flags
+api_server_flags:
+  advertise_address: "{{ ansible_host }}"
+  allow_privileged: "true"
+  audit_log_maxage: "30"
+  audit_log_maxbackup: "3"
+  audit_log_maxsize: "100"
+  audit_log_path: "/var/log/audit.log"
+  authorization_mode: "Node,RBAC"
+  bind_address: "0.0.0.0"
+  enable_admission_plugins: "NamespaceLifecycle,NodeRestriction,LimitRanger,ServiceAccount,DefaultStorageClass,ResourceQuota"
+  enable_bootstrap_token_auth: "true"
+  etcd_cafile: "{{ kubernetes_pki_dir }}/etcd/ca.crt"
+  etcd_certfile: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.crt"
+  etcd_keyfile: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.key"
+  event_ttl: "1h"
+  kubelet_certificate_authority: "{{ kubernetes_pki_dir }}/ca.crt"
+  kubelet_client_certificate: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.crt"
+  kubelet_client_key: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.key"
+  service_account_issuer: "https://kubernetes.default.svc.cluster.local"
+  service_account_key_file: "{{ kubernetes_pki_dir }}/sa.pub"
+  service_account_signing_key_file: "{{ kubernetes_pki_dir }}/sa.key"
+  service_cluster_ip_range: "{{ service_cidr }}"
+  tls_cert_file: "{{ kubernetes_pki_dir }}/apiserver.crt"
+  tls_private_key_file: "{{ kubernetes_pki_dir }}/apiserver.key"
+
+# Controller Manager flags
+controller_manager_flags:
+  bind_address: "0.0.0.0"
+  cluster_cidr: "{{ pod_cidr }}"
+  cluster_name: "{{ cluster_name }}"
+  cluster_signing_cert_file: "{{ kubernetes_pki_dir }}/ca.crt"
+  cluster_signing_key_file: "{{ kubernetes_pki_dir }}/ca.key"
+  kubeconfig: "{{ kubernetes_dir }}/controller-manager.kubeconfig"
+  leader_elect: "true"
+  root_ca_file: "{{ kubernetes_pki_dir }}/ca.crt"
+  service_account_private_key_file: "{{ kubernetes_pki_dir }}/sa.key"
+  service_cluster_ip_range: "{{ service_cidr }}"
+  use_service_account_credentials: "true"
+  allocate_node_cidrs: "true"
+
+# Scheduler flags
+scheduler_flags:
+  kubeconfig: "{{ kubernetes_dir }}/scheduler.kubeconfig"
+  leader_elect: "true"

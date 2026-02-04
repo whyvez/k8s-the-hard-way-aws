@@ -1,0 +1,64 @@
+---
+# Cilium CNI deployment
+
+- name: Download Cilium CLI
+  get_url:
+    url: "{{ cilium_cli_download_url }}/cilium-linux-amd64.tar.gz"
+    dest: /tmp/cilium-linux-amd64.tar.gz
+    mode: '0644'
+
+- name: Extract Cilium CLI
+  unarchive:
+    src: /tmp/cilium-linux-amd64.tar.gz
+    dest: /usr/local/bin
+    remote_src: yes
+
+- name: Wait for API server and nodes
+  shell: |
+    kubectl --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig get nodes
+  register: nodes_check
+  until: nodes_check.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+
+- name: Install Cilium
+  shell: |
+    cilium install \
+      --set cluster.name={{ cluster_name }} \
+      --set ipam.mode=kubernetes \
+      --set tunnel=vxlan \
+      --set k8sServiceHost={{ kubernetes_service_ip }} \
+      --set k8sServicePort=443
+  args:
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: "{{ kubernetes_dir }}/admin.kubeconfig"
+  register: cilium_install
+  changed_when: "'Cilium was successfully installed' in cilium_install.stdout"
+
+- name: Wait for Cilium to be ready
+  shell: cilium status --wait
+  args:
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: "{{ kubernetes_dir }}/admin.kubeconfig"
+  register: cilium_status
+  until: cilium_status.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+
+- name: Verify Cilium connectivity
+  shell: cilium connectivity test --test "pod-to-pod" --test "pod-to-service"
+  args:
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: "{{ kubernetes_dir }}/admin.kubeconfig"
+  register: cilium_connectivity
+  ignore_errors: yes
+  changed_when: false
+
+- name: Display Cilium status
+  debug:
+    msg: "{{ cilium_status.stdout_lines }}"

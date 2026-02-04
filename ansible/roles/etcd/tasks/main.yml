@@ -1,0 +1,90 @@
+---
+# etcd cluster deployment
+
+- name: Create etcd user
+  user:
+    name: etcd
+    system: yes
+    shell: /bin/false
+    home: "{{ etcd_data_dir }}"
+    create_home: no
+
+- name: Create etcd directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: etcd
+    group: etcd
+    mode: '0700'
+  loop:
+    - "{{ etcd_data_dir }}"
+    - /etc/etcd
+
+- name: Download etcd
+  get_url:
+    url: "{{ etcd_download_url }}/etcd-v{{ etcd_version }}-linux-amd64.tar.gz"
+    dest: /tmp/etcd-v{{ etcd_version }}-linux-amd64.tar.gz
+    mode: '0644'
+
+- name: Extract etcd
+  unarchive:
+    src: /tmp/etcd-v{{ etcd_version }}-linux-amd64.tar.gz
+    dest: /tmp
+    remote_src: yes
+
+- name: Install etcd binaries
+  copy:
+    src: "/tmp/etcd-v{{ etcd_version }}-linux-amd64/{{ item }}"
+    dest: /usr/local/bin/{{ item }}
+    mode: '0755'
+    remote_src: yes
+  loop:
+    - etcd
+    - etcdctl
+    - etcdutl
+
+- name: Copy etcd certificates
+  copy:
+    src: "{{ kubernetes_pki_dir }}/etcd/{{ item }}"
+    dest: /etc/etcd/{{ item }}
+    owner: etcd
+    group: etcd
+    mode: '0600'
+    remote_src: yes
+  loop:
+    - ca.crt
+    - server.crt
+    - server.key
+    - peer.crt
+    - peer.key
+
+- name: Build etcd initial cluster string
+  set_fact:
+    etcd_initial_cluster: "{{ groups['controllers'] | map('extract', hostvars) | map(attribute='inventory_hostname') | zip(groups['controllers'] | map('extract', hostvars) | map(attribute='ansible_host')) | map('join', '=https://') | map('regex_replace', '$', ':2380') | join(',') }}"
+
+- name: Create etcd systemd service
+  template:
+    src: etcd.service.j2
+    dest: /etc/systemd/system/etcd.service
+    mode: '0644'
+  notify: restart etcd
+
+- name: Start and enable etcd
+  systemd:
+    name: etcd
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Wait for etcd to be healthy
+  shell: |
+    ETCDCTL_API=3 etcdctl endpoint health \
+      --endpoints=https://127.0.0.1:2379 \
+      --cacert=/etc/etcd/ca.crt \
+      --cert=/etc/etcd/server.crt \
+      --key=/etc/etcd/server.key
+  register: etcd_health
+  until: etcd_health.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false

@@ -1,0 +1,26 @@
+[Unit]
+Description=Kubernetes Controller Manager
+Documentation=https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/kube-controller-manager \
+  --bind-address=0.0.0.0 \
+  --cluster-cidr={{ pod_cidr }} \
+  --cluster-name={{ cluster_name }} \
+  --cluster-signing-cert-file={{ kubernetes_pki_dir }}/ca.crt \
+  --cluster-signing-key-file={{ kubernetes_pki_dir }}/ca.key \
+  --kubeconfig={{ kubernetes_dir }}/kube-controller-manager.kubeconfig \
+  --leader-elect=true \
+  --root-ca-file={{ kubernetes_pki_dir }}/ca.crt \
+  --service-account-private-key-file={{ kubernetes_pki_dir }}/sa.key \
+  --service-cluster-ip-range={{ service_cidr }} \
+  --use-service-account-credentials=true \
+  --allocate-node-cidrs=true \
+  --v=2
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

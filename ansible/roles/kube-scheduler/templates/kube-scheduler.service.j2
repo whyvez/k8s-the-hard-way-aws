@@ -1,0 +1,15 @@
+[Unit]
+Description=Kubernetes Scheduler
+Documentation=https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/kube-scheduler \
+  --config={{ kubernetes_dir }}/kube-scheduler-config.yaml \
+  --v=2
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

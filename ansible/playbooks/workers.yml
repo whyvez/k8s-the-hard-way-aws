@@ -1,0 +1,9 @@
+---
+# Standalone playbook for worker node deployment
+- name: Deploy Kubernetes worker nodes
+  hosts: workers
+  become: true
+  roles:
+    - containerd
+    - kubelet
+    - kube-proxy

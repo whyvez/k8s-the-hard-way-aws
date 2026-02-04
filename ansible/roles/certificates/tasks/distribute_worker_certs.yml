@@ -1,0 +1,46 @@
+---
+# Distribute certificates to worker nodes
+
+- name: Get worker details
+  set_fact:
+    worker_name: "{{ hostvars[worker_host]['inventory_hostname'] }}"
+
+- name: Copy CA certificate to {{ worker_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/ca.crt"
+    dest: "{{ kubernetes_pki_dir }}/ca.crt"
+    mode: '0644'
+  delegate_to: "{{ worker_host }}"
+  become: true
+
+- name: Copy kubelet certificate to {{ worker_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.crt"
+    dest: "{{ kubernetes_pki_dir }}/kubelet.crt"
+    mode: '0644'
+  delegate_to: "{{ worker_host }}"
+  become: true
+
+- name: Copy kubelet key to {{ worker_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.key"
+    dest: "{{ kubernetes_pki_dir }}/kubelet.key"
+    mode: '0600'
+  delegate_to: "{{ worker_host }}"
+  become: true
+
+- name: Copy kubelet kubeconfig to {{ worker_name }}
+  copy:
+    src: "{{ playbook_dir }}/../kubeconfigs/kubelet-{{ worker_name }}.kubeconfig"
+    dest: "/var/lib/kubelet/kubeconfig"
+    mode: '0600'
+  delegate_to: "{{ worker_host }}"
+  become: true
+
+- name: Copy kube-proxy kubeconfig to {{ worker_name }}
+  copy:
+    src: "{{ playbook_dir }}/../kubeconfigs/kube-proxy.kubeconfig"
+    dest: "/var/lib/kube-proxy/kubeconfig"
+    mode: '0600'
+  delegate_to: "{{ worker_host }}"
+  become: true

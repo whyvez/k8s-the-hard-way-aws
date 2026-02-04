@@ -1,0 +1,22 @@
+---
+# Kubernetes Controller Manager deployment
+
+- name: Download kube-controller-manager
+  get_url:
+    url: "{{ kubernetes_download_url }}/kube-controller-manager"
+    dest: /usr/local/bin/kube-controller-manager
+    mode: '0755'
+
+- name: Create kube-controller-manager systemd service
+  template:
+    src: kube-controller-manager.service.j2
+    dest: /etc/systemd/system/kube-controller-manager.service
+    mode: '0644'
+  notify: restart kube-controller-manager
+
+- name: Start and enable kube-controller-manager
+  systemd:
+    name: kube-controller-manager
+    state: started
+    enabled: yes
+    daemon_reload: yes

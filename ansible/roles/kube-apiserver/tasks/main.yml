@@ -1,0 +1,49 @@
+---
+# Kubernetes API Server deployment
+
+- name: Download kube-apiserver
+  get_url:
+    url: "{{ kubernetes_download_url }}/kube-apiserver"
+    dest: /usr/local/bin/kube-apiserver
+    mode: '0755'
+
+- name: Download kubectl
+  get_url:
+    url: "{{ kubernetes_download_url }}/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: '0755'
+
+- name: Build etcd servers string
+  set_fact:
+    etcd_servers: "{{ groups['controllers'] | map('extract', hostvars) | map(attribute='ansible_host') | map('regex_replace', '^(.*)$', 'https://\\1:2379') | join(',') }}"
+
+- name: Create encryption config
+  template:
+    src: encryption-config.yaml.j2
+    dest: "{{ kubernetes_dir }}/encryption-config.yaml"
+    mode: '0600'
+
+- name: Create kube-apiserver systemd service
+  template:
+    src: kube-apiserver.service.j2
+    dest: /etc/systemd/system/kube-apiserver.service
+    mode: '0644'
+  notify: restart kube-apiserver
+
+- name: Start and enable kube-apiserver
+  systemd:
+    name: kube-apiserver
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Wait for API server to be ready
+  uri:
+    url: "https://127.0.0.1:6443/healthz"
+    method: GET
+    validate_certs: false
+    status_code: 200
+  register: api_health
+  until: api_health.status == 200
+  retries: 30
+  delay: 10

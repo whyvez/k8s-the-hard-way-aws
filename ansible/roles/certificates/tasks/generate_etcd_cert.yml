@@ -1,0 +1,81 @@
+---
+# Generate etcd server and peer certificates
+
+- name: Get controller IP
+  set_fact:
+    controller_ip: "{{ hostvars[controller_host]['ansible_host'] }}"
+    controller_name: "{{ hostvars[controller_host]['inventory_hostname'] }}"
+
+- name: Generate etcd server private key for {{ controller_name }}
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate etcd server CSR for {{ controller_name }}
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.key"
+    common_name: "{{ controller_name }}"
+    organization_name: "{{ cert_org }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    key_usage_critical: true
+    extended_key_usage:
+      - serverAuth
+      - clientAuth
+    extended_key_usage_critical: true
+    subject_alt_name:
+      - "DNS:{{ controller_name }}"
+      - "DNS:localhost"
+      - "IP:{{ controller_ip }}"
+      - "IP:127.0.0.1"
+  delegate_to: localhost
+
+- name: Sign etcd server certificate for {{ controller_name }}
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.crt"
+    csr_path: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost
+
+- name: Generate etcd peer private key for {{ controller_name }}
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate etcd peer CSR for {{ controller_name }}
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.key"
+    common_name: "{{ controller_name }}"
+    organization_name: "{{ cert_org }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    key_usage_critical: true
+    extended_key_usage:
+      - serverAuth
+      - clientAuth
+    extended_key_usage_critical: true
+    subject_alt_name:
+      - "DNS:{{ controller_name }}"
+      - "DNS:localhost"
+      - "IP:{{ controller_ip }}"
+      - "IP:127.0.0.1"
+  delegate_to: localhost
+
+- name: Sign etcd peer certificate for {{ controller_name }}
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.crt"
+    csr_path: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

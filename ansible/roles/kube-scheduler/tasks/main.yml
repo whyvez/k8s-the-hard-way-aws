@@ -1,0 +1,28 @@
+---
+# Kubernetes Scheduler deployment
+
+- name: Download kube-scheduler
+  get_url:
+    url: "{{ kubernetes_download_url }}/kube-scheduler"
+    dest: /usr/local/bin/kube-scheduler
+    mode: '0755'
+
+- name: Create kube-scheduler config
+  template:
+    src: kube-scheduler-config.yaml.j2
+    dest: "{{ kubernetes_dir }}/kube-scheduler-config.yaml"
+    mode: '0644'
+
+- name: Create kube-scheduler systemd service
+  template:
+    src: kube-scheduler.service.j2
+    dest: /etc/systemd/system/kube-scheduler.service
+    mode: '0644'
+  notify: restart kube-scheduler
+
+- name: Start and enable kube-scheduler
+  systemd:
+    name: kube-scheduler
+    state: started
+    enabled: yes
+    daemon_reload: yes

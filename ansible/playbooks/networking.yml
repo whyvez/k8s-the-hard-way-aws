@@ -1,0 +1,7 @@
+---
+# Standalone playbook for Cilium CNI deployment
+- name: Deploy Cilium CNI
+  hosts: controllers[0]
+  become: true
+  roles:
+    - cilium

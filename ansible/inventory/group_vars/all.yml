@@ -1,0 +1,52 @@
+# Global variables for all hosts
+
+# Kubernetes configuration
+kubernetes_version: "1.30.0"
+etcd_version: "3.5.12"
+containerd_version: "1.7.14"
+runc_version: "1.1.12"
+cni_plugins_version: "1.4.0"
+cilium_cli_version: "0.15.23"
+
+# Download URLs
+kubernetes_download_url: "https://dl.k8s.io/v{{ kubernetes_version }}/bin/linux/amd64"
+etcd_download_url: "https://github.com/etcd-io/etcd/releases/download/v{{ etcd_version }}"
+containerd_download_url: "https://github.com/containerd/containerd/releases/download/v{{ containerd_version }}"
+runc_download_url: "https://github.com/opencontainers/runc/releases/download/v{{ runc_version }}"
+cni_plugins_download_url: "https://github.com/containernetworking/plugins/releases/download/v{{ cni_plugins_version }}"
+cilium_cli_download_url: "https://github.com/cilium/cilium-cli/releases/download/v{{ cilium_cli_version }}"
+
+# Directories
+kubernetes_dir: /etc/kubernetes
+kubernetes_pki_dir: /etc/kubernetes/pki
+kubernetes_manifests_dir: /etc/kubernetes/manifests
+etcd_data_dir: /var/lib/etcd
+containerd_dir: /etc/containerd
+cni_config_dir: /etc/cni/net.d
+cni_bin_dir: /opt/cni/bin
+
+# Certificate configuration
+cert_country: "US"
+cert_locality: "Portland"
+cert_state: "Oregon"
+cert_org: "Kubernetes"
+cert_org_unit: "Kubernetes The Hard Way"
+cert_validity_days: 3650
+
+# Network configuration
+pod_cidr: "10.200.0.0/16"
+service_cidr: "10.32.0.0/24"
+kubernetes_service_ip: "10.32.0.1"  # First IP in service_cidr, used by kubernetes API service
+cluster_dns: "10.32.0.10"
+cluster_domain: "cluster.local"
+
+# API Server configuration
+api_server_port: 6443
+
+# etcd configuration
+etcd_client_port: 2379
+etcd_peer_port: 2380
+
+# Systemd service settings
+systemd_restart_sec: 5
+systemd_restart: always

@@ -1,0 +1,33 @@
+---
+# Generate apiserver-etcd-client certificate signed by etcd CA
+
+- name: Generate private key for apiserver-etcd-client
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/apiserver-etcd-client.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate CSR for apiserver-etcd-client
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/apiserver-etcd-client.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/apiserver-etcd-client.key"
+    common_name: kube-apiserver-etcd-client
+    organization_name: system:masters
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    key_usage_critical: true
+    extended_key_usage:
+      - clientAuth
+    extended_key_usage_critical: true
+  delegate_to: localhost
+
+- name: Sign apiserver-etcd-client certificate with etcd CA
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/apiserver-etcd-client.crt"
+    csr_path: "{{ playbook_dir }}/../pki/apiserver-etcd-client.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

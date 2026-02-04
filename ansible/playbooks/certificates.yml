@@ -1,0 +1,8 @@
+---
+# Standalone playbook for certificate generation
+- name: Generate PKI infrastructure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - certificates

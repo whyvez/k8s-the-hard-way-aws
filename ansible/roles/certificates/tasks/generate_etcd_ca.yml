@@ -1,0 +1,32 @@
+---
+# Generate etcd CA certificate
+
+- name: Generate etcd CA private key
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate etcd CA CSR
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/etcd-ca.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    common_name: etcd-ca
+    organization_name: "{{ cert_org }}"
+    basic_constraints:
+      - CA:TRUE
+    basic_constraints_critical: true
+    key_usage:
+      - keyCertSign
+      - cRLSign
+    key_usage_critical: true
+  delegate_to: localhost
+
+- name: Generate etcd CA certificate
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+    privatekey_path: "{{ playbook_dir }}/../pki/etcd-ca.key"
+    csr_path: "{{ playbook_dir }}/../pki/etcd-ca.csr"
+    provider: selfsigned
+    selfsigned_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

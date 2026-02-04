@@ -1,0 +1,95 @@
+---
+# Common tasks for all Kubernetes nodes
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install required packages
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+      - socat
+      - conntrack
+      - ipset
+      - jq
+      - wget
+      - vim
+      - net-tools
+      - dnsutils
+      - tcpdump
+    state: present
+
+- name: Disable swap
+  command: swapoff -a
+  changed_when: false
+
+- name: Remove swap from fstab
+  lineinfile:
+    path: /etc/fstab
+    regexp: '.*swap.*'
+    state: absent
+
+- name: Load required kernel modules
+  modprobe:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - overlay
+    - br_netfilter
+
+- name: Ensure kernel modules load on boot
+  copy:
+    dest: /etc/modules-load.d/kubernetes.conf
+    content: |
+      overlay
+      br_netfilter
+    mode: '0644'
+
+- name: Configure sysctl for Kubernetes
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/99-kubernetes.conf
+    reload: yes
+  loop:
+    - { name: 'net.bridge.bridge-nf-call-iptables', value: '1' }
+    - { name: 'net.bridge.bridge-nf-call-ip6tables', value: '1' }
+    - { name: 'net.ipv4.ip_forward', value: '1' }
+    - { name: 'net.ipv4.conf.all.forwarding', value: '1' }
+    - { name: 'net.ipv6.conf.all.forwarding', value: '1' }
+
+- name: Create Kubernetes directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ kubernetes_dir }}"
+    - "{{ kubernetes_pki_dir }}"
+    - "{{ kubernetes_pki_dir }}/etcd"
+    - "{{ kubernetes_manifests_dir }}"
+    - /var/lib/kubelet
+    - /var/lib/kube-proxy
+    - /var/run/kubernetes
+
+- name: Set timezone to UTC
+  timezone:
+    name: UTC
+
+- name: Configure /etc/hosts with cluster nodes
+  blockinfile:
+    path: /etc/hosts
+    block: |
+      {% for host in groups['controllers'] %}
+      {{ hostvars[host]['ansible_host'] }} {{ hostvars[host]['inventory_hostname'] }}
+      {% endfor %}
+      {% for host in groups['workers'] %}
+      {{ hostvars[host]['ansible_host'] }} {{ hostvars[host]['inventory_hostname'] }}
+      {% endfor %}
+    marker: "# {mark} KUBERNETES CLUSTER HOSTS"

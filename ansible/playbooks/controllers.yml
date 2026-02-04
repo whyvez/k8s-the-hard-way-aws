@@ -1,0 +1,9 @@
+---
+# Standalone playbook for control plane deployment
+- name: Deploy Kubernetes control plane
+  hosts: controllers
+  become: true
+  roles:
+    - kube-apiserver
+    - kube-controller-manager
+    - kube-scheduler

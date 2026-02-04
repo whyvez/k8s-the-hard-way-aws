@@ -1,0 +1,141 @@
+---
+# Certificate generation for Kubernetes PKI
+
+- name: Create local PKI directory
+  file:
+    path: "{{ playbook_dir }}/../pki"
+    state: directory
+    mode: '0700'
+  delegate_to: localhost
+
+- name: Generate CA private key
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/ca.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate CA CSR
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/ca.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/ca.key"
+    common_name: kubernetes-ca
+    organization_name: "{{ cert_org }}"
+    organizational_unit_name: "{{ cert_org_unit }}"
+    locality_name: "{{ cert_locality }}"
+    state_or_province_name: "{{ cert_state }}"
+    country_name: "{{ cert_country }}"
+    basic_constraints:
+      - CA:TRUE
+    basic_constraints_critical: true
+    key_usage:
+      - keyCertSign
+      - cRLSign
+    key_usage_critical: true
+  delegate_to: localhost
+
+- name: Generate CA certificate
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/ca.crt"
+    privatekey_path: "{{ playbook_dir }}/../pki/ca.key"
+    csr_path: "{{ playbook_dir }}/../pki/ca.csr"
+    provider: selfsigned
+    selfsigned_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost
+
+- name: Generate admin client certificate
+  include_tasks: generate_cert.yml
+  vars:
+    cert_name: admin
+    cert_cn: admin
+    cert_o: system:masters
+    cert_usage:
+      - digitalSignature
+      - keyEncipherment
+    cert_extended_usage:
+      - clientAuth
+
+- name: Generate service account key pair
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/sa.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Extract service account public key
+  community.crypto.openssl_publickey:
+    path: "{{ playbook_dir }}/../pki/sa.pub"
+    privatekey_path: "{{ playbook_dir }}/../pki/sa.key"
+  delegate_to: localhost
+
+- name: Generate kube-controller-manager client certificate
+  include_tasks: generate_cert.yml
+  vars:
+    cert_name: kube-controller-manager
+    cert_cn: system:kube-controller-manager
+    cert_o: system:kube-controller-manager
+    cert_usage:
+      - digitalSignature
+      - keyEncipherment
+    cert_extended_usage:
+      - clientAuth
+
+- name: Generate kube-scheduler client certificate
+  include_tasks: generate_cert.yml
+  vars:
+    cert_name: kube-scheduler
+    cert_cn: system:kube-scheduler
+    cert_o: system:kube-scheduler
+    cert_usage:
+      - digitalSignature
+      - keyEncipherment
+    cert_extended_usage:
+      - clientAuth
+
+- name: Generate kube-proxy client certificate
+  include_tasks: generate_cert.yml
+  vars:
+    cert_name: kube-proxy
+    cert_cn: system:kube-proxy
+    cert_o: system:node-proxier
+    cert_usage:
+      - digitalSignature
+      - keyEncipherment
+    cert_extended_usage:
+      - clientAuth
+
+- name: Generate API server certificate
+  include_tasks: generate_apiserver_cert.yml
+
+- name: Generate apiserver-kubelet-client certificate
+  include_tasks: generate_cert.yml
+  vars:
+    cert_name: apiserver-kubelet-client
+    cert_cn: kube-apiserver-kubelet-client
+    cert_o: system:masters
+    cert_usage:
+      - digitalSignature
+      - keyEncipherment
+    cert_extended_usage:
+      - clientAuth
+
+- name: Generate etcd CA
+  include_tasks: generate_etcd_ca.yml
+
+- name: Generate apiserver-etcd-client certificate (signed by etcd CA)
+  include_tasks: generate_etcd_client_cert.yml
+
+- name: Generate etcd server certificates
+  include_tasks: generate_etcd_cert.yml
+  loop: "{{ groups['controllers'] }}"
+  loop_control:
+    loop_var: controller_host
+
+- name: Generate kubelet certificates for workers
+  include_tasks: generate_kubelet_cert.yml
+  loop: "{{ groups['workers'] }}"
+  loop_control:
+    loop_var: worker_host
+
+- name: Generate kubeconfig files
+  include_tasks: generate_kubeconfigs.yml
+
+# Certificate distribution is handled in separate plays in site.yml

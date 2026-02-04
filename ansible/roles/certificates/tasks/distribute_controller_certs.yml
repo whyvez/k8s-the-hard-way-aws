@@ -1,0 +1,133 @@
+---
+# Distribute certificates to controller nodes
+
+- name: Get controller details
+  set_fact:
+    controller_name: "{{ hostvars[controller_host]['inventory_hostname'] }}"
+
+- name: Copy CA certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/ca.crt"
+    dest: "{{ kubernetes_pki_dir }}/ca.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy CA key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/ca.key"
+    dest: "{{ kubernetes_pki_dir }}/ca.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy API server certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver.crt"
+    dest: "{{ kubernetes_pki_dir }}/apiserver.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy API server key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver.key"
+    dest: "{{ kubernetes_pki_dir }}/apiserver.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy apiserver-kubelet-client certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver-kubelet-client.crt"
+    dest: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy apiserver-kubelet-client key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver-kubelet-client.key"
+    dest: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy apiserver-etcd-client certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver-etcd-client.crt"
+    dest: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy apiserver-etcd-client key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/apiserver-etcd-client.key"
+    dest: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy service account key pair to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/{{ item }}"
+    dest: "{{ kubernetes_pki_dir }}/{{ item }}"
+    mode: "{{ '0644' if item.endswith('.pub') else '0600' }}"
+  loop:
+    - sa.key
+    - sa.pub
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy etcd CA to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+    dest: "{{ kubernetes_pki_dir }}/etcd/ca.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy etcd server certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.crt"
+    dest: "{{ kubernetes_pki_dir }}/etcd/server.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy etcd server key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/etcd-server-{{ controller_name }}.key"
+    dest: "{{ kubernetes_pki_dir }}/etcd/server.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy etcd peer certificate to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.crt"
+    dest: "{{ kubernetes_pki_dir }}/etcd/peer.crt"
+    mode: '0644'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy etcd peer key to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../pki/etcd-peer-{{ controller_name }}.key"
+    dest: "{{ kubernetes_pki_dir }}/etcd/peer.key"
+    mode: '0600'
+  delegate_to: "{{ controller_host }}"
+  become: true
+
+- name: Copy kubeconfigs to {{ controller_name }}
+  copy:
+    src: "{{ playbook_dir }}/../kubeconfigs/{{ item }}"
+    dest: "{{ kubernetes_dir }}/{{ item }}"
+    mode: '0600'
+  loop:
+    - admin.kubeconfig
+    - kube-controller-manager.kubeconfig
+    - kube-scheduler.kubeconfig
+  delegate_to: "{{ controller_host }}"
+  become: true

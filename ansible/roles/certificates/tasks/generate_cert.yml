@@ -1,0 +1,30 @@
+---
+# Generate a certificate signed by the CA
+
+- name: Generate private key for {{ cert_name }}
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/{{ cert_name }}.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate CSR for {{ cert_name }}
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/{{ cert_name }}.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/{{ cert_name }}.key"
+    common_name: "{{ cert_cn }}"
+    organization_name: "{{ cert_o }}"
+    key_usage: "{{ cert_usage }}"
+    key_usage_critical: true
+    extended_key_usage: "{{ cert_extended_usage }}"
+    extended_key_usage_critical: true
+  delegate_to: localhost
+
+- name: Sign certificate for {{ cert_name }}
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/{{ cert_name }}.crt"
+    csr_path: "{{ playbook_dir }}/../pki/{{ cert_name }}.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

@@ -1,0 +1,46 @@
+---
+# Generate API server certificate with SANs
+
+- name: Generate API server private key
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/apiserver.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Build API server SAN list
+  set_fact:
+    apiserver_sans: >-
+      {{
+        ['kubernetes', 'kubernetes.default', 'kubernetes.default.svc',
+         'kubernetes.default.svc.cluster', 'kubernetes.default.svc.cluster.local',
+         '127.0.0.1', '10.32.0.1', api_lb_dns] +
+        (groups['controllers'] | map('extract', hostvars, 'ansible_host') | list) +
+        (groups['controllers'] | map('extract', hostvars, 'inventory_hostname') | list)
+      }}
+
+- name: Generate API server CSR
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/apiserver.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/apiserver.key"
+    common_name: kube-apiserver
+    organization_name: "{{ cert_org }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    key_usage_critical: true
+    extended_key_usage:
+      - serverAuth
+      - clientAuth
+    extended_key_usage_critical: true
+    subject_alt_name: "{{ apiserver_sans | map('regex_replace', '^([0-9.]+)$', 'IP:\\1') | map('regex_replace', '^(?!IP:)(.+)$', 'DNS:\\1') | list }}"
+  delegate_to: localhost
+
+- name: Sign API server certificate
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/apiserver.crt"
+    csr_path: "{{ playbook_dir }}/../pki/apiserver.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

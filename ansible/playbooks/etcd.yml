@@ -1,0 +1,8 @@
+---
+# Standalone playbook for etcd cluster deployment
+- name: Deploy etcd cluster
+  hosts: controllers
+  become: true
+  serial: 1
+  roles:
+    - etcd

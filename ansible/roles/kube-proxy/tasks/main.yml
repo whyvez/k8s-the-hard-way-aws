@@ -1,0 +1,35 @@
+---
+# Kube-proxy installation and configuration
+
+- name: Download kube-proxy
+  get_url:
+    url: "{{ kubernetes_download_url }}/kube-proxy"
+    dest: /usr/local/bin/kube-proxy
+    mode: '0755'
+
+- name: Create kube-proxy config directory
+  file:
+    path: /var/lib/kube-proxy
+    state: directory
+    mode: '0755'
+
+- name: Create kube-proxy config
+  template:
+    src: kube-proxy-config.yaml.j2
+    dest: /var/lib/kube-proxy/kube-proxy-config.yaml
+    mode: '0644'
+  notify: restart kube-proxy
+
+- name: Create kube-proxy systemd service
+  template:
+    src: kube-proxy.service.j2
+    dest: /etc/systemd/system/kube-proxy.service
+    mode: '0644'
+  notify: restart kube-proxy
+
+- name: Start and enable kube-proxy
+  systemd:
+    name: kube-proxy
+    state: started
+    enabled: yes
+    daemon_reload: yes

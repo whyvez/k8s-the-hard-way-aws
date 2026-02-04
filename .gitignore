@@ -1,0 +1,40 @@
+# OpenTofu / Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/crash.log
+terraform/*.tfvars.json
+terraform/override.tf
+terraform/override.tf.json
+terraform/*_override.tf
+terraform/*_override.tf.json
+.tofu/
+
+# SSH Keys
+*.pem
+*.pub
+!ansible/roles/certificates/templates/*.pub
+
+# Ansible
+ansible/inventory/hosts.yml
+ansible/pki/
+ansible/kubeconfigs/
+
+# Generated files
+*.retry
+/tmp/ansible_facts_cache/
+
+# OS files
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log

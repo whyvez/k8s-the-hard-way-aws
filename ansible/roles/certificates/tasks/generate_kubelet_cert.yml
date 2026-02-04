@@ -1,0 +1,42 @@
+---
+# Generate kubelet certificates for worker nodes
+
+- name: Get worker details
+  set_fact:
+    worker_ip: "{{ hostvars[worker_host]['ansible_host'] }}"
+    worker_name: "{{ hostvars[worker_host]['inventory_hostname'] }}"
+
+- name: Generate kubelet private key for {{ worker_name }}
+  community.crypto.openssl_privatekey:
+    path: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.key"
+    size: 2048
+  delegate_to: localhost
+
+- name: Generate kubelet CSR for {{ worker_name }}
+  community.crypto.openssl_csr:
+    path: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.csr"
+    privatekey_path: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.key"
+    common_name: "system:node:{{ worker_name }}"
+    organization_name: "system:nodes"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    key_usage_critical: true
+    extended_key_usage:
+      - clientAuth
+      - serverAuth
+    extended_key_usage_critical: true
+    subject_alt_name:
+      - "DNS:{{ worker_name }}"
+      - "IP:{{ worker_ip }}"
+  delegate_to: localhost
+
+- name: Sign kubelet certificate for {{ worker_name }}
+  community.crypto.x509_certificate:
+    path: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.crt"
+    csr_path: "{{ playbook_dir }}/../pki/kubelet-{{ worker_name }}.csr"
+    ownca_path: "{{ playbook_dir }}/../pki/ca.crt"
+    ownca_privatekey_path: "{{ playbook_dir }}/../pki/ca.key"
+    provider: ownca
+    ownca_not_after: "+{{ cert_validity_days }}d"
+  delegate_to: localhost

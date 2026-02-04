@@ -1,0 +1,41 @@
+---
+# Kubelet installation and configuration
+
+- name: Download kubelet
+  get_url:
+    url: "{{ kubernetes_download_url }}/kubelet"
+    dest: /usr/local/bin/kubelet
+    mode: '0755'
+
+- name: Download kubectl
+  get_url:
+    url: "{{ kubernetes_download_url }}/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: '0755'
+
+- name: Create kubelet config directory
+  file:
+    path: /var/lib/kubelet
+    state: directory
+    mode: '0755'
+
+- name: Create kubelet config
+  template:
+    src: kubelet-config.yaml.j2
+    dest: /var/lib/kubelet/kubelet-config.yaml
+    mode: '0644'
+  notify: restart kubelet
+
+- name: Create kubelet systemd service
+  template:
+    src: kubelet.service.j2
+    dest: /etc/systemd/system/kubelet.service
+    mode: '0644'
+  notify: restart kubelet
+
+- name: Start and enable kubelet
+  systemd:
+    name: kubelet
+    state: started
+    enabled: yes
+    daemon_reload: yes

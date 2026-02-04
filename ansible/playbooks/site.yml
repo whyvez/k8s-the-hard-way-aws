@@ -1,0 +1,274 @@
+---
+# Main playbook for Kubernetes the Hard Way
+# Orchestrates the complete cluster deployment
+
+- name: Prepare all nodes
+  hosts: k8s_cluster
+  become: true
+  gather_facts: true
+  roles:
+    - common
+
+- name: Generate certificates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  roles:
+    - certificates
+
+- name: Distribute certificates to controllers
+  hosts: controllers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Copy CA certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/ca.crt"
+        dest: "{{ kubernetes_pki_dir }}/ca.crt"
+        mode: '0644'
+
+    - name: Copy CA key
+      copy:
+        src: "{{ playbook_dir }}/../pki/ca.key"
+        dest: "{{ kubernetes_pki_dir }}/ca.key"
+        mode: '0600'
+
+    - name: Copy API server certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver.crt"
+        dest: "{{ kubernetes_pki_dir }}/apiserver.crt"
+        mode: '0644'
+
+    - name: Copy API server key
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver.key"
+        dest: "{{ kubernetes_pki_dir }}/apiserver.key"
+        mode: '0600'
+
+    - name: Copy apiserver-kubelet-client certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver-kubelet-client.crt"
+        dest: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.crt"
+        mode: '0644'
+
+    - name: Copy apiserver-kubelet-client key
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver-kubelet-client.key"
+        dest: "{{ kubernetes_pki_dir }}/apiserver-kubelet-client.key"
+        mode: '0600'
+
+    - name: Copy apiserver-etcd-client certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver-etcd-client.crt"
+        dest: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.crt"
+        mode: '0644'
+
+    - name: Copy apiserver-etcd-client key
+      copy:
+        src: "{{ playbook_dir }}/../pki/apiserver-etcd-client.key"
+        dest: "{{ kubernetes_pki_dir }}/apiserver-etcd-client.key"
+        mode: '0600'
+
+    - name: Copy service account keys
+      copy:
+        src: "{{ playbook_dir }}/../pki/{{ item }}"
+        dest: "{{ kubernetes_pki_dir }}/{{ item }}"
+        mode: "{{ '0644' if item.endswith('.pub') else '0600' }}"
+      loop:
+        - sa.key
+        - sa.pub
+
+    - name: Copy etcd CA
+      copy:
+        src: "{{ playbook_dir }}/../pki/etcd-ca.crt"
+        dest: "{{ kubernetes_pki_dir }}/etcd/ca.crt"
+        mode: '0644'
+
+    - name: Copy etcd server certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/etcd-server-{{ inventory_hostname }}.crt"
+        dest: "{{ kubernetes_pki_dir }}/etcd/server.crt"
+        mode: '0644'
+
+    - name: Copy etcd server key
+      copy:
+        src: "{{ playbook_dir }}/../pki/etcd-server-{{ inventory_hostname }}.key"
+        dest: "{{ kubernetes_pki_dir }}/etcd/server.key"
+        mode: '0600'
+
+    - name: Copy etcd peer certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/etcd-peer-{{ inventory_hostname }}.crt"
+        dest: "{{ kubernetes_pki_dir }}/etcd/peer.crt"
+        mode: '0644'
+
+    - name: Copy etcd peer key
+      copy:
+        src: "{{ playbook_dir }}/../pki/etcd-peer-{{ inventory_hostname }}.key"
+        dest: "{{ kubernetes_pki_dir }}/etcd/peer.key"
+        mode: '0600'
+
+    - name: Copy kubeconfigs
+      copy:
+        src: "{{ playbook_dir }}/../kubeconfigs/{{ item }}"
+        dest: "{{ kubernetes_dir }}/{{ item }}"
+        mode: '0600'
+      loop:
+        - admin.kubeconfig
+        - kube-controller-manager.kubeconfig
+        - kube-scheduler.kubeconfig
+
+- name: Distribute certificates to workers
+  hosts: workers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Copy CA certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/ca.crt"
+        dest: "{{ kubernetes_pki_dir }}/ca.crt"
+        mode: '0644'
+
+    - name: Copy kubelet certificate
+      copy:
+        src: "{{ playbook_dir }}/../pki/kubelet-{{ inventory_hostname }}.crt"
+        dest: "{{ kubernetes_pki_dir }}/kubelet.crt"
+        mode: '0644'
+
+    - name: Copy kubelet key
+      copy:
+        src: "{{ playbook_dir }}/../pki/kubelet-{{ inventory_hostname }}.key"
+        dest: "{{ kubernetes_pki_dir }}/kubelet.key"
+        mode: '0600'
+
+    - name: Copy kubelet kubeconfig
+      copy:
+        src: "{{ playbook_dir }}/../kubeconfigs/kubelet-{{ inventory_hostname }}.kubeconfig"
+        dest: "/var/lib/kubelet/kubeconfig"
+        mode: '0600'
+
+    - name: Copy kube-proxy kubeconfig
+      copy:
+        src: "{{ playbook_dir }}/../kubeconfigs/kube-proxy.kubeconfig"
+        dest: "/var/lib/kube-proxy/kubeconfig"
+        mode: '0600'
+
+- name: Deploy etcd cluster
+  hosts: controllers
+  become: true
+  roles:
+    - etcd
+
+- name: Deploy Kubernetes control plane
+  hosts: controllers
+  become: true
+  roles:
+    - kube-apiserver
+    - kube-controller-manager
+    - kube-scheduler
+
+- name: Configure RBAC for kubelet authorization
+  hosts: controllers[0]
+  become: true
+  tasks:
+    - name: Wait for API server to be ready
+      uri:
+        url: "https://127.0.0.1:6443/healthz"
+        method: GET
+        validate_certs: false
+        status_code: 200
+      register: api_health
+      until: api_health.status == 200
+      retries: 30
+      delay: 10
+
+    - name: Create RBAC for kubelet API access
+      shell: |
+        kubectl apply --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig -f - <<EOF
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        metadata:
+          annotations:
+            rbac.authorization.kubernetes.io/autoupdate: "true"
+          labels:
+            kubernetes.io/bootstrapping: rbac-defaults
+          name: system:kube-apiserver-to-kubelet
+        rules:
+          - apiGroups:
+              - ""
+            resources:
+              - nodes/proxy
+              - nodes/stats
+              - nodes/log
+              - nodes/spec
+              - nodes/metrics
+            verbs:
+              - "*"
+        EOF
+      args:
+        executable: /bin/bash
+
+    - name: Bind ClusterRole to kubernetes user
+      shell: |
+        kubectl apply --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig -f - <<EOF
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        metadata:
+          name: system:kube-apiserver
+        roleRef:
+          apiGroup: rbac.authorization.k8s.io
+          kind: ClusterRole
+          name: system:kube-apiserver-to-kubelet
+        subjects:
+          - apiGroup: rbac.authorization.k8s.io
+            kind: User
+            name: kubernetes
+        EOF
+      args:
+        executable: /bin/bash
+
+- name: Deploy Kubernetes worker nodes
+  hosts: workers
+  become: true
+  roles:
+    - containerd
+    - kubelet
+    - kube-proxy
+
+- name: Deploy Cilium CNI
+  hosts: controllers[0]
+  become: true
+  roles:
+    - cilium
+
+- name: Verify cluster deployment
+  hosts: controllers[0]
+  become: true
+  tasks:
+    - name: Wait for all nodes to be ready
+      shell: |
+        kubectl --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig get nodes -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' | grep -v False
+      register: nodes_ready
+      until: nodes_ready.rc == 0
+      retries: 30
+      delay: 10
+      changed_when: false
+
+    - name: Display cluster nodes
+      shell: kubectl --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig get nodes -o wide
+      register: cluster_nodes
+      changed_when: false
+
+    - name: Show cluster nodes
+      debug:
+        var: cluster_nodes.stdout_lines
+
+    - name: Display cluster pods
+      shell: kubectl --kubeconfig={{ kubernetes_dir }}/admin.kubeconfig get pods -A
+      register: cluster_pods
+      changed_when: false
+
+    - name: Show cluster pods
+      debug:
+        var: cluster_pods.stdout_lines
